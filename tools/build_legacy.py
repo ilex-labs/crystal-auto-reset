@@ -231,7 +231,7 @@ def build(mode: str) -> pathlib.Path:
     elf = compile_elf(mode_build, rust_lib)
     verify_mode(elf, mode)
 
-    names = {"reset": "Reset", "suicune": "Suicune", "hooh": "HoOh", "lugia": "Lugia", "beastfinder": "BeastFinder", "snorlax": "Snorlax"}
+    names = {"reset": "Reset", "suicune": "Suicune", "hooh": "HoOh", "lugia": "Lugia", "beasts": "Beasts", "beastfinder": "BeastFinder", "snorlax": "Snorlax"}
     output = DIST / f"{names[mode]}.3gx"
     metadata = ROOT / "3gx" / f"{names[mode]}.plgInfo"
     DIST.mkdir(exist_ok=True)
@@ -247,13 +247,13 @@ def build(mode: str) -> pathlib.Path:
 
 
 def main() -> None:
-    flags = {"--reset", "--suicune", "--hooh", "--lugia", "--beastfinder", "--snorlax"}
+    flags = {"--reset", "--suicune", "--hooh", "--lugia", "--beasts", "--beastfinder", "--snorlax"}
     choices = {arg for arg in sys.argv[1:] if arg in flags}
     if any(arg not in flags for arg in sys.argv[1:]):
-        raise SystemExit("Usage: python tools/build_legacy.py [--reset] [--suicune] [--hooh] [--lugia] [--beastfinder] [--snorlax]")
+        raise SystemExit("Usage: python tools/build_legacy.py [--reset] [--suicune] [--hooh] [--lugia] [--beasts] [--beastfinder] [--snorlax]")
     modes = [
         value
-        for flag, value in (("--reset", "reset"), ("--suicune", "suicune"), ("--hooh", "hooh"), ("--lugia", "lugia"), ("--beastfinder", "beastfinder"), ("--snorlax", "snorlax"))
+        for flag, value in (("--reset", "reset"), ("--suicune", "suicune"), ("--hooh", "hooh"), ("--lugia", "lugia"), ("--beasts", "beasts"), ("--beastfinder", "beastfinder"), ("--snorlax", "snorlax"))
         if not choices or flag in choices
     ]
     outputs = [build(mode) for mode in modes]

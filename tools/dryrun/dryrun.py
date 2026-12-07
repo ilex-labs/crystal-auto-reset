@@ -6,7 +6,7 @@ The plugin logic is harness.rs (the real celebi_auto / celebi_session code)
 built for the host by build.sh. See README.md in this folder.
 
   dryrun.py newgame                         start a new game, save an emulator state
-  dryrun.py save suicune hooh lugia snorlax beasts
+  dryrun.py save suicune hooh lugia snorlax beasts beastshiny
                                             make an in-game save at each start spot
   dryrun.py run lugia --attempts 50         let the plugin hunt for N attempts
   dryrun.py run lugia --force-shiny 3       test hook: shiny DVs on attempt 3
@@ -32,6 +32,7 @@ TARGETS = {
                     flash=True, surf_from=(9, 12)),
     "snorlax": dict(map=(12, 3), warp=2, xy=(34, 10), keys=[], lib="snorlax"),
     "beasts":  dict(map=(1, 9), warp=1, xy=(0, 4), keys=[], lib="beastfinder", beasts=True),
+    "beastshiny": dict(map=(1, 9), warp=1, xy=(0, 4), keys=[], lib="beasts", beasts=True),
 }
 BUTTONS = [(1, "a"), (2, "b"), (4, "select"), (8, "start"),
            (0x10, "right"), (0x20, "left"), (0x40, "up"), (0x80, "down")]
