@@ -122,6 +122,34 @@ pub enum Stage {
     Shiny,
     Stopped,
 }
+/// One roaming beast's struct (wRoamMon1/2): species, map, HP, DVs.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Roamer {
+    pub species: u8,
+    pub map: (u8, u8),
+    pub hp: u8,
+    pub dvs: [u8; 2],
+}
+
+impl Roamer {
+    pub fn is_beast(&self) -> bool {
+        self.species == 243 || self.species == 244
+    }
+
+    /// The game rolls a roamer's DVs at the first encounter and stores them
+    /// with its HP; HP stays 0 until then. A caught beast's slot is cleared.
+    pub fn met(&self) -> bool {
+        self.hp != 0
+    }
+
+    /// Worth encountering. BeastFinder: any beast. ShinyBeastFinder: an
+    /// unmet beast, or a met one whose stored DVs are already shiny.
+    pub fn target(&self) -> bool {
+        self.is_beast()
+            && (finder_mode() || !self.met() || super::celebi_rng::shiny(self.dvs[0], self.dvs[1]))
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Screen {
     pub wram_bank: u8,
@@ -151,11 +179,11 @@ pub struct Screen {
     pub physical_a: bool,
     pub physical_x: bool,
     pub physical_y: bool,
-    // Beasts mode: Repel steps, party lead, roam structs (species, map, HP).
+    // Beasts mode: Repel steps, party lead, Raikou/Entei roam structs.
     pub repel: u8,
     pub lead_level: u8,
     pub lead_alive: bool,
-    pub roam: [(u8, (u8, u8), u8); 2],
+    pub roam: [Roamer; 2],
     // Snorlax mode: music and menu state.
     pub map_music: u8,
     pub menu_y: u8,
@@ -1079,17 +1107,16 @@ impl Bot {
 /// Route 38 grass is Lv2-16; beasts are Lv40. With a Repel active, only a
 /// lead between 17 and 40 lets the beasts (and nothing else) through.
 pub fn beast_setup_error(s: Screen) -> Option<&'static str> {
-    let mut present = 0;
-    for (species, _map, hp) in s.roam {
-        if species == 243 || species == 244 {
-            present += 1;
-            if hp != 0 && !finder_mode() {
-                return Some("Beast already met: DVs fixed");
-            }
-        }
-    }
+    let present = s.roam.iter().filter(|r| r.is_beast()).count();
     if present == 0 {
-        Some("No unmet beast is roaming")
+        Some("No beast is roaming")
+    } else if !s.roam.iter().any(|r| r.target()) {
+        // ShinyBeastFinder only: every roaming beast is met and not shiny.
+        Some(if present == 1 {
+            "Non-shiny beast already met"
+        } else {
+            "Non-shiny beasts already met"
+        })
     } else if s.repel < 120 {
         Some("Use a Max Repel, then save")
     } else if !s.lead_alive || s.lead_level < 17 || s.lead_level > 40 {
@@ -1208,17 +1235,17 @@ impl Bot {
     }
 }
 
+/// A beast worth encountering is on `map`. ShinyBeastFinder ignores met
+/// beasts that aren't shiny: their DVs can't change.
 pub fn beast_on_map(s: Screen, map: (u8, u8)) -> bool {
-    s.roam
-        .iter()
-        .any(|(species, at, _)| (*species == 243 || *species == 244) && *at == map)
+    s.roam.iter().any(|r| r.target() && r.map == map)
 }
 
 #[cfg(feature = "beasts")]
 impl Bot {
     fn abort_attempt(&mut self, why: &'static str) -> Output {
-        // Nothing was saved and no beast was met: the in-game save still has
-        // both beasts unmet. Reuse the verified soft-reset path.
+        // Nothing was saved and no beast was met: the in-game save is
+        // unchanged. Reuse the verified soft-reset path.
         self.held = 0;
         self.aborts += 1;
         self.enter(Stage::SaveResult, why);
@@ -1263,8 +1290,8 @@ impl Bot {
                         self.held = 0;
                         self.enter(Stage::ToGrass, "Beast on Route 38: to grass");
                     } else {
-                        // Nothing met and nothing saved: reload, which scatters
-                        // the beasts again.
+                        // No beast worth meeting arrived; nothing saved: reload,
+                        // which scatters the beasts again.
                         return Some(self.abort_attempt("No beast arrived: reset"));
                     }
                 } else {

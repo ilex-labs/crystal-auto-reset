@@ -163,17 +163,20 @@ fn screen(stage: Stage) -> Screen {
         repel: gb_mem::read_u8(0xdca1),
         lead_level: gb_mem::read_u8(0xdcfe),
         lead_alive: gb_mem::read_u8(0xdd01) != 0 || gb_mem::read_u8(0xdd02) != 0,
+        // wRoamMon1 (0xdfcf) and wRoamMon2 (0xdfd6).
         roam: [
-            (
-                gb_mem::read_u8(0xdfcf),
-                (gb_mem::read_u8(0xdfd1), gb_mem::read_u8(0xdfd2)),
-                gb_mem::read_u8(0xdfd3),
-            ),
-            (
-                gb_mem::read_u8(0xdfd6),
-                (gb_mem::read_u8(0xdfd8), gb_mem::read_u8(0xdfd9)),
-                gb_mem::read_u8(0xdfda),
-            ),
+            super::celebi_auto::Roamer {
+                species: gb_mem::read_u8(0xdfcf),
+                map: (gb_mem::read_u8(0xdfd1), gb_mem::read_u8(0xdfd2)),
+                hp: gb_mem::read_u8(0xdfd3),
+                dvs: [gb_mem::read_u8(0xdfd4), gb_mem::read_u8(0xdfd5)],
+            },
+            super::celebi_auto::Roamer {
+                species: gb_mem::read_u8(0xdfd6),
+                map: (gb_mem::read_u8(0xdfd8), gb_mem::read_u8(0xdfd9)),
+                hp: gb_mem::read_u8(0xdfda),
+                dvs: [gb_mem::read_u8(0xdfdb), gb_mem::read_u8(0xdfdc)],
+            },
         ],
         map_music: gb_mem::read_u8(0xc2c0),
         menu_y: gb_mem::read_u8(0xcfa9),

@@ -64,8 +64,8 @@ fn screen(stage: Stage) -> Screen {
         repel: r8(0xdca1), lead_level: r8(0xdcfe),
         lead_alive: r8(0xdd01) != 0 || r8(0xdd02) != 0,
         roam: [
-            (r8(0xdfcf), (r8(0xdfd1), r8(0xdfd2)), r8(0xdfd3)),
-            (r8(0xdfd6), (r8(0xdfd8), r8(0xdfd9)), r8(0xdfda)),
+            Roamer { species: r8(0xdfcf), map: (r8(0xdfd1), r8(0xdfd2)), hp: r8(0xdfd3), dvs: [r8(0xdfd4), r8(0xdfd5)] },
+            Roamer { species: r8(0xdfd6), map: (r8(0xdfd8), r8(0xdfd9)), hp: r8(0xdfda), dvs: [r8(0xdfdb), r8(0xdfdc)] },
         ],
         map_music: r8(0xc2c0), menu_y: r8(0xcfa9), pokegear_card: r8(0xcf64),
         tuning_knob: r8(0xd958), script_mode: r8(0xd437),

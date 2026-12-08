@@ -75,7 +75,7 @@ Every attempt reloads your in-game save, so the save decides where the plugin st
 <img src="docs/images/spot-beasts.png" alt="Player on the Route 38 mat inside the gate to Ecruteak City" width="320">
 
 - Raikou and Entei must already be roaming (released at the Burned Tower).
-- **ShinyBeastFinder only:** every beast still roaming must be unmet in this save. A roaming beast's DVs are rolled at the first encounter and kept after that, even if it runs away, so a beast you've already met can't be reset for. Catch a met beast first; a caught one no longer counts.
+- **ShinyBeastFinder** hunts beasts you haven't met yet. A roaming beast's DVs are rolled at the first encounter and kept after that, even if it runs away, so a met beast that isn't shiny is skipped; catch it with BeastFinder. A met beast that is already shiny is still hunted, and the plugin stops on it.
 - Put a Pokémon between **Lv17 and Lv40** in the first party slot, not fainted. Route 38's wild Pokémon are Lv16 or below and the beasts are Lv40, so with a Repel on, only a beast can appear.
 - Use a **Max Repel** just before saving (a Super Repel also works). The save needs at least 120 Repel steps left, so a plain Repel (100) is not enough. Each attempt reloads the save, so the Repel is back to full every time.
 - Walk from Route 38 into the gate between Route 38 and Ecruteak City. Save on the tile you arrive on, the mat just inside the Route 38 door (one step further in also works). Facing doesn't matter.
@@ -92,8 +92,8 @@ Every attempt reloads your in-game save, so the save decides where the plugin st
 | `Save not at gate's Route 38 exit` | BeastFinder or ShinyBeastFinder: save on the Route 38 mat inside the gate, or one step in. |
 | `Use a Max Repel, then save` | BeastFinder or ShinyBeastFinder: use a Max or Super Repel right before saving. |
 | `Lead must be Lv17-40` | BeastFinder or ShinyBeastFinder: put a Lv17–40 Pokémon that isn't fainted first in the party. |
-| `No unmet beast is roaming` | BeastFinder or ShinyBeastFinder: neither beast is roaming in this save. |
-| `Beast already met: DVs fixed` | ShinyBeastFinder: a roaming beast in this save has already been encountered. Catch it, then save at the gate again. |
+| `No beast is roaming` | BeastFinder or ShinyBeastFinder: neither beast is roaming in this save. |
+| `Non-shiny beast already met` | ShinyBeastFinder: every beast still roaming has been met and isn't shiny, so there's nothing left to hunt. Catch it with BeastFinder. |
 | `Map mismatch; see values` | The save is on the wrong map for this build. |
 
 ## Installation
@@ -140,7 +140,7 @@ To build from source, see [docs/BUILDING.md](docs/BUILDING.md). Each binary used
 
 [`tools/dryrun/`](tools/dryrun/) runs the plugins' own decision code against Pokémon Crystal in an emulator. The game is built from the [pret/pokecrystal](https://github.com/pret/pokecrystal) disassembly and runs in [PyBoy](https://github.com/Baekalfen/PyBoy). The plugin logic is the same Rust that goes into each `.3gx`, compiled for a computer instead of the 3DS.
 
-In testing, Suicune, Ho-Oh, Lugia and Snorlax each ran 301 attempts without a stall: every attempt reached the battle, read the DVs and reset. With shiny DVs written in on purpose (a test hook in the script, not something the plugins do), each one stopped on the shiny. BeastFinder found a beast in 8 out of 8 runs. ShinyBeastFinder ran 34 attempts without a stall and stopped on the forced shiny.
+In testing, Suicune, Ho-Oh, Lugia and Snorlax each ran 301 attempts without a stall: every attempt reached the battle, read the DVs and reset. With shiny DVs written in on purpose (a test hook in the script, not something the plugins do), each one stopped on the shiny. BeastFinder found a beast in 8 out of 8 runs. ShinyBeastFinder ran 34 attempts without a stall and stopped on the forced shiny. With Raikou already met, it only ever encountered Entei; with Raikou met and already shiny, it stopped on Raikou.
 
 This doesn't test the 3DS side: the Virtual Console hook, button injection and console timing. The hardware hunts above cover that.
 
