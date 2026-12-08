@@ -33,7 +33,7 @@ Build one or more targets:
 ```text
 python3 tools/build_legacy.py --suicune
 python3 tools/build_legacy.py --hooh --lugia
-python3 tools/build_legacy.py --snorlax --beastfinder
+python3 tools/build_legacy.py --snorlax --beastfinder --shinybeastfinder
 ```
 
 `--reset` builds CelebiHunter's original Celebi target from this tree. It is kept for comparison with upstream; for an actual Celebi hunt, use CelebiHunter's own Reset v1.0.0 release (see the README).
@@ -50,8 +50,9 @@ The hardware results in the README were produced with specific binaries. Each on
 | `HoOh.3gx`, `Lugia.3gx` | `22a0171` Add Ho-Oh and Lugia reset variants | `a0e2209fb6a80bdc…`, `51767e85a70a3e11…` |
 | `BeastFinder.3gx` | `78a59da` Beasts: save inside gate, step out once, reload if no beast arrived | `68d7c76917245bf0…` |
 | `Snorlax.3gx` | `00c8395` Snorlax: advance the three wake-up text prompts | `e393bfa1e12e67ac…` |
+| `ShinyBeastFinder.3gx` | `ee0cabd` Restore the Beasts shiny build for a hardware test | `59e76fc63ce87a88…` (tested, as `Beasts.3gx`) |
 
-Check out the commit, build that target with the toolchain above, and compare `dist/SHA256SUMS.txt`. Later commits touch shared code, so tip builds of Suicune, Ho-Oh, Lugia and BeastFinder are not the same files as the ones tested. Snorlax was the last target added, and its tip build is still the tested file.
+Check out the commit, build that target with the toolchain above, and compare `dist/SHA256SUMS.txt`. Later commits touch shared code, so tip builds of Suicune, Ho-Oh, Lugia and BeastFinder are not the same files as the ones tested. Snorlax's tip build is still the tested file. ShinyBeastFinder was tested as `Beasts.3gx`, built at `ee0cabd` with `--beasts`. The released `ShinyBeastFinder.3gx` (`c7edb732e5891997…`) only changes the plugin title from "Beasts Reset": the compiled program inside is identical (`CelebiHunter.elf` `8b582926386f59c9…`).
 
 ## Tests
 

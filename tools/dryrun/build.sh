@@ -5,9 +5,10 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 OUT="$HERE/../../build/dryrun"
 mkdir -p "$OUT"
-for target in suicune hooh lugia snorlax beasts beastfinder; do
+for target in suicune hooh lugia snorlax beastfinder shinybeastfinder; do
   extra=()
   [ "$target" = beastfinder ] && extra=(--cfg 'feature="beasts"')
+  [ "$target" = shinybeastfinder ] && extra=(--cfg 'feature="beasts"')
   rustc +nightly-2024-03-21 --edition 2021 --crate-type cdylib -O \
     --cfg 'feature="celebi_auto"' --cfg 'feature="celebi_natural"' \
     --cfg "feature=\"$target\"" "${extra[@]}" \

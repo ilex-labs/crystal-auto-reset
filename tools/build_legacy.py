@@ -116,6 +116,12 @@ def verify_stack(elf: pathlib.Path, symbol: str, limit: int) -> None:
         raise SystemExit(f"Unsafe stack frame in {symbol}: {reservation} bytes")
 
 
+# Build names that differ from their Cargo feature. ShinyBeastFinder is the
+# `beasts` feature (BeastFinder is `beastfinder`, which adds the stop-on-any-beast
+# rule); keeping the feature name keeps the tested binary byte-for-byte.
+CARGO_FEATURE = {"shinybeastfinder": "beasts"}
+
+
 def build_rust(mode: str, mode_build: pathlib.Path) -> pathlib.Path:
     target_dir = mode_build / "cargo"
     cargo_config = mode_build / "cargo-config.toml"
@@ -144,7 +150,7 @@ def build_rust(mode: str, mode_build: pathlib.Path) -> pathlib.Path:
         CARGO, f"+nightly-2024-03-21-{RUST_HOST}", "build",
         *cargo_args, "--release", "-Z", "build-std=core,alloc",
         "--target", "armv6k-nintendo-3ds", "--target-dir", target_dir,
-        "--manifest-path", ROOT / "core/Cargo.toml", "--features", mode,
+        "--manifest-path", ROOT / "core/Cargo.toml", "--features", CARGO_FEATURE.get(mode, mode),
     ], env=env)
     archive = target_dir / "armv6k-nintendo-3ds/release/libcelebi_hunter.a"
     if not archive.is_file():
@@ -231,7 +237,7 @@ def build(mode: str) -> pathlib.Path:
     elf = compile_elf(mode_build, rust_lib)
     verify_mode(elf, mode)
 
-    names = {"reset": "Reset", "suicune": "Suicune", "hooh": "HoOh", "lugia": "Lugia", "beasts": "Beasts", "beastfinder": "BeastFinder", "snorlax": "Snorlax"}
+    names = {"reset": "Reset", "suicune": "Suicune", "hooh": "HoOh", "lugia": "Lugia", "beastfinder": "BeastFinder", "shinybeastfinder": "ShinyBeastFinder", "snorlax": "Snorlax"}
     output = DIST / f"{names[mode]}.3gx"
     metadata = ROOT / "3gx" / f"{names[mode]}.plgInfo"
     DIST.mkdir(exist_ok=True)
@@ -247,13 +253,13 @@ def build(mode: str) -> pathlib.Path:
 
 
 def main() -> None:
-    flags = {"--reset", "--suicune", "--hooh", "--lugia", "--beasts", "--beastfinder", "--snorlax"}
+    flags = {"--reset", "--suicune", "--hooh", "--lugia", "--beastfinder", "--shinybeastfinder", "--snorlax"}
     choices = {arg for arg in sys.argv[1:] if arg in flags}
     if any(arg not in flags for arg in sys.argv[1:]):
-        raise SystemExit("Usage: python tools/build_legacy.py [--reset] [--suicune] [--hooh] [--lugia] [--beasts] [--beastfinder] [--snorlax]")
+        raise SystemExit("Usage: python tools/build_legacy.py [--reset] [--suicune] [--hooh] [--lugia] [--beastfinder] [--shinybeastfinder] [--snorlax]")
     modes = [
         value
-        for flag, value in (("--reset", "reset"), ("--suicune", "suicune"), ("--hooh", "hooh"), ("--lugia", "lugia"), ("--beasts", "beasts"), ("--beastfinder", "beastfinder"), ("--snorlax", "snorlax"))
+        for flag, value in (("--reset", "reset"), ("--suicune", "suicune"), ("--hooh", "hooh"), ("--lugia", "lugia"), ("--beastfinder", "beastfinder"), ("--shinybeastfinder", "shinybeastfinder"), ("--snorlax", "snorlax"))
         if not choices or flag in choices
     ]
     outputs = [build(mode) for mode in modes]
