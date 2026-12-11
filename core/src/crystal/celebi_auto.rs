@@ -56,9 +56,14 @@ pub const fn finder_mode() -> bool {
     cfg!(feature = "beastfinder")
 }
 
+/// Celadon Game Corner prize Pokemon (Pikachu or Larvitar).
+pub const fn prize_mode() -> bool {
+    cfg!(feature = "prize")
+}
+
 /// Any target whose save starts on the overworld (no GS Ball dialog).
 pub const fn overworld_mode() -> bool {
-    suicune_mode() || static_mode() || beasts_mode()
+    suicune_mode() || static_mode() || beasts_mode() || prize_mode()
 }
 
 #[cfg(all(feature = "celebi_natural", feature = "celebi_resolver"))]
@@ -112,6 +117,9 @@ pub enum Stage {
     Grass,
     // Snorlax only: Start > Pokegear > Radio 20.0 > B > B.
     Radio,
+    // Prize only: talk to the counter, choose the prize, confirm, decline the
+    // nickname, then check the new party slot once the coins are taken.
+    Prize,
     Search,
     DirectA,
     Advance,
@@ -122,6 +130,114 @@ pub enum Stage {
     Shiny,
     Stopped,
 }
+/// Text the prize stage reacts to, from one scan of the tilemap.
+pub const PT_MENU: u16 = 1; // PIKACHU / PORYGON / LARVITAR / CANCEL list
+pub const PT_ASK: u16 = 2; // "Which prize would you like?"
+pub const PT_CONFIRM: u16 = 4; // "OK, so you wanted a ...?"
+pub const PT_YESNO: u16 = 8; // YES / NO box
+pub const PT_NICKNAME: u16 = 16; // "Give a nickname to ..."
+pub const PT_NO_COINS: u16 = 32; // "You don't have enough coins."
+pub const PT_NO_ROOM: u16 = 64; // "You have no room for it."
+pub const PT_NO_CASE: u16 = 128; // "You don't have a COIN CASE."
+
+pub fn prize_text_flags(tiles: &[u8]) -> u16 {
+    let has = |t: &[u8]| tile_contains(tiles, t);
+    let mut f = 0;
+    if has(b"PIKACHU") && has(b"PORYGON") && has(b"LARVITAR") && has(b"CANCEL") {
+        f |= PT_MENU;
+    }
+    if has(b"Which prize") {
+        f |= PT_ASK;
+    }
+    if has(b"so you wanted") {
+        f |= PT_CONFIRM;
+    }
+    if has(b"YES") && has(b"NO") {
+        f |= PT_YESNO;
+    }
+    if has(b"nickname") {
+        f |= PT_NICKNAME;
+    }
+    if has(b"enough coins") {
+        f |= PT_NO_COINS;
+    }
+    if has(b"no room") {
+        f |= PT_NO_ROOM;
+    }
+    if has(b"COIN CASE") {
+        f |= PT_NO_CASE;
+    }
+    f
+}
+
+/// Party data for prize builds: the party list, the newest party slot
+/// (index count-1, 48 bytes), the player's ID and coins.
+#[derive(Clone, Copy, Debug)]
+pub struct PartyView {
+    pub count: u8,
+    pub species: [u8; 6],
+    pub slot: [u8; 48],
+    pub player_id: u16,
+    pub coins: u16,
+    pub text: u16,
+}
+
+impl Default for PartyView {
+    fn default() -> Self {
+        Self { count: 0, species: [0; 6], slot: [0; 48], player_id: 0, coins: 0, text: 0 }
+    }
+}
+
+/// Gen II stat at `level` with no stat experience.
+pub const fn gen2_stat(base: u8, dv: u8, level: u8, hp: bool) -> u16 {
+    let core = (base as u32 + dv as u32) * 2 * level as u32 / 100;
+    (if hp { core + level as u32 + 10 } else { core + 5 }) as u16
+}
+
+/// The newest party slot holds a freshly generated prize: target species and
+/// level, the player's ID, Exp exactly at that level, no stat Exp, full HP,
+/// and every stat equal to what its DVs give. Anything else (a slot read
+/// early, a stale slot, the wrong prize) is rejected, so the DVs are only
+/// trusted when the game's own stats agree with them.
+#[cfg(feature = "prize")]
+pub fn prize_dvs(p: &PartyView, start_count: u8) -> Result<[u8; 2], &'static str> {
+    use super::celebi_session::{BASE_STATS, LEVEL_EXP, TARGET_LEVEL, TARGET_SPECIES};
+    if p.count != start_count + 1 || p.count == 0 || p.count > 6 {
+        return Err("Party changed unexpectedly");
+    }
+    let s = &p.slot;
+    if p.species[p.count as usize - 1] != TARGET_SPECIES || s[0] != TARGET_SPECIES || s[31] != TARGET_LEVEL {
+        return Err("Wrong prize received");
+    }
+    let word = |i: usize| (s[i] as u16) << 8 | s[i + 1] as u16;
+    let exp = (s[8] as u32) << 16 | (s[9] as u32) << 8 | s[10] as u32;
+    if word(6) != p.player_id || exp != LEVEL_EXP || s[11..21].iter().any(|&b| b != 0) || s[32] != 0 {
+        return Err("Prize data inconsistent");
+    }
+    let (atk, def, spd, spc) = (s[21] >> 4, s[21] & 15, s[22] >> 4, s[22] & 15);
+    let hp_dv = (atk & 1) << 3 | (def & 1) << 2 | (spd & 1) << 1 | (spc & 1);
+    let b = BASE_STATS;
+    let l = TARGET_LEVEL;
+    let expected = [
+        gen2_stat(b[0], hp_dv, l, true),
+        gen2_stat(b[1], atk, l, false),
+        gen2_stat(b[2], def, l, false),
+        gen2_stat(b[3], spd, l, false),
+        gen2_stat(b[4], spc, l, false),
+        gen2_stat(b[5], spc, l, false),
+    ];
+    // HP (34), MaxHP (36), Attack, Defense, Speed, SpclAtk, SpclDef (38-47).
+    if word(34) != expected[0] || word(36) != expected[0] {
+        return Err("Prize data inconsistent");
+    }
+    for (i, want) in expected[1..].iter().enumerate() {
+        if word(38 + 2 * i) != *want {
+            return Err("Prize data inconsistent");
+        }
+    }
+    Ok([s[21], s[22]])
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Screen {
     pub wram_bank: u8,
@@ -162,6 +278,8 @@ pub struct Screen {
     pub pokegear_card: u8,
     pub tuning_knob: u8,
     pub script_mode: u8,
+    // Prize mode: party, newest slot, coins and prompt text.
+    pub party: PartyView,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Motion {
@@ -235,6 +353,11 @@ pub struct Bot {
     radio_fail_streak: u8,
     text_pulses: u8,
     text_gap: u8,
+    prize_coins: u16,
+    prize_count: u8,
+    prize_stable: u8,
+    prize_waits: u16,
+    prize_last: Option<[u8; 2]>,
 }
 impl Bot {
     pub const fn new() -> Self {
@@ -276,6 +399,11 @@ impl Bot {
             radio_fail_streak: 0,
             text_pulses: 0,
             text_gap: 0,
+            prize_coins: 0,
+            prize_count: 0,
+            prize_stable: 0,
+            prize_waits: 0,
+            prize_last: None,
             select_key_latch: 0,
             run_entropy: 0,
         }
@@ -466,6 +594,7 @@ impl Bot {
             Stage::Track => 20000,
             Stage::Cross => 40000,
             Stage::Grass => 20000,
+            Stage::Prize => 20000,
             _ => 7200,
         };
         if self.polls > poll_limit {
@@ -573,6 +702,25 @@ impl Bot {
             self.last_map = obs.map;
             self.held = PAD_LEFT;
             return Output { motion: Motion::Run, buttons: PAD_LEFT };
+        }
+        if self.stage == Stage::NaturalA && prize_mode() {
+            if !s.world || !s.shrine || obs.map != START_MAP || obs.battle != 0 {
+                return self.stop("Left start tile before A");
+            }
+            if s.wram_bank & 7 > 1 {
+                return self.stop("WRAM unavailable for natural A");
+            }
+            if !self.session.trigger_unmodified_now(obs) {
+                return self.stop(self.session.message);
+            }
+            self.enter(Stage::Prize, "Buying prize: game rolls DVs");
+            self.radio_tries = 0;
+            self.prize_stable = 0;
+            self.prize_waits = 0;
+            self.prize_last = None;
+            self.radio_pulse(PAD_A, 40);
+            self.attempts += 1;
+            return Output { motion: Motion::Run, buttons: PAD_A };
         }
         if self.stage == Stage::NaturalA && suicune_mode() {
             if !s.world || !s.shrine || obs.map != START_MAP {
@@ -741,6 +889,8 @@ impl Bot {
                             "Save not at gate's Route 38 exit"
                         } else if static_mode() {
                             "Save not facing legendary"
+                        } else if prize_mode() {
+                            "Save not below prize counter"
                         } else {
                             "Save not at shrine start"
                         });
@@ -749,6 +899,18 @@ impl Bot {
                         if let Some(problem) = beast_setup_error(s) {
                             return self.stop(problem);
                         }
+                    }
+                    if prize_mode() {
+                        let p = s.party;
+                        if p.count == 0 || p.count >= 6 {
+                            return self.stop("Party full: leave a slot free");
+                        }
+                        #[cfg(feature = "prize")]
+                        if p.coins < super::celebi_session::PRIZE_PRICE {
+                            return self.stop("Not enough coins");
+                        }
+                        self.prize_coins = p.coins;
+                        self.prize_count = p.count;
                     }
                     if snorlax_mode() {
                         self.radio_step = 0;
@@ -885,6 +1047,18 @@ impl Bot {
             Stage::Radio => {
                 if let Some(out) = self.radio_tick(obs, s) {
                     return out;
+                }
+            }
+            Stage::Prize => {
+                #[cfg(feature = "prize")]
+                {
+                    if let Some(out) = self.prize_tick(obs, s) {
+                        return out;
+                    }
+                }
+                #[cfg(not(feature = "prize"))]
+                {
+                    return self.stop("Prize stage is prize-only");
                 }
             }
             Stage::Cross | Stage::ToGrass | Stage::Grass => {
@@ -1208,6 +1382,121 @@ impl Bot {
     }
 }
 
+#[cfg(feature = "prize")]
+impl Bot {
+    /// Menu macro for the prize counter. Inputs are chosen from the visible
+    /// prompt; the result is read only after the coins are taken, which the
+    /// script does after the party slot and the nickname question are done.
+    fn prize_tick(&mut self, obs: Observation, s: Screen) -> Option<Output> {
+        use super::celebi_session::{PRIZE_MENU_ROW, PRIZE_PRICE, TARGET_SPECIES};
+        if obs.battle != 0 {
+            return Some(self.stop("Unexpected battle"));
+        }
+        let p = s.party;
+        if p.coins != self.prize_coins {
+            // Purchase complete. No further input until the result is decided.
+            self.held = 0;
+            self.radio_hold = 0;
+            if p.coins != self.prize_coins.wrapping_sub(PRIZE_PRICE) {
+                return Some(self.stop("Coins changed unexpectedly"));
+            }
+            match prize_dvs(&p, self.prize_count) {
+                Err(why) => {
+                    self.prize_stable = 0;
+                    self.prize_last = None;
+                    self.prize_waits += 1;
+                    if self.prize_waits > 120 {
+                        return Some(self.stop(why));
+                    }
+                }
+                Ok(dvs) => {
+                    if self.prize_last == Some(dvs) {
+                        self.prize_stable += 1;
+                    } else {
+                        self.prize_stable = 0;
+                    }
+                    self.prize_last = Some(dvs);
+                    if self.prize_stable >= 3 {
+                        self.session.result = Some(dvs);
+                        if super::celebi_rng::shiny(dvs[0], dvs[1]) {
+                            self.stage = Stage::Shiny;
+                            self.found_species = TARGET_SPECIES;
+                            self.message = "SHINY: stopped, keep game";
+                        } else {
+                            if self.attempts >= 32_768 {
+                                return Some(self.stop("Attempt limit reached"));
+                            }
+                            self.last_miss = Some(dvs);
+                            self.enter(Stage::SaveResult, "MISS verified: reset pending");
+                        }
+                        return Some(Output { motion: Motion::Pause, buttons: 0 });
+                    }
+                }
+            }
+            return Some(Output { motion: Motion::Run, buttons: 0 });
+        }
+        if self.radio_hold > 0 {
+            self.radio_hold -= 1;
+            if self.radio_hold == 0 {
+                self.held = 0;
+            }
+            return None;
+        }
+        if self.radio_wait > 0 {
+            self.radio_wait -= 1;
+            return None;
+        }
+        self.held = 0;
+        self.radio_tries += 1;
+        if self.radio_tries > 300 {
+            return Some(self.stop("Prize menus stuck"));
+        }
+        let t = p.text;
+        if t & PT_NO_COINS != 0 {
+            return Some(self.stop("Not enough coins"));
+        }
+        if t & PT_NO_ROOM != 0 {
+            return Some(self.stop("Party full: leave a slot free"));
+        }
+        if t & PT_NO_CASE != 0 {
+            return Some(self.stop("No Coin Case"));
+        }
+        if t & PT_NICKNAME != 0 {
+            // "Give a nickname to the X you / received?" spans two boxes. B
+            // advances the text and answers NO on the YES/NO box, so it can
+            // never open the naming screen; A is never pressed here.
+            if p.count != self.prize_count + 1 {
+                return Some(self.stop("Party changed unexpectedly"));
+            }
+            self.radio_pulse(PAD_B, 40);
+        } else if t & PT_CONFIRM != 0 {
+            if t & PT_YESNO == 0 {
+                self.radio_wait = 4;
+            } else if s.menu_y != 1 {
+                return Some(self.stop("Purchase cursor not on YES"));
+            } else {
+                self.radio_pulse(PAD_A, 40);
+            }
+        } else if t & PT_MENU != 0 {
+            if p.count != self.prize_count {
+                return Some(self.stop("Menu after purchase; no reset"));
+            }
+            match s.menu_y {
+                r if r == PRIZE_MENU_ROW => self.radio_pulse(PAD_A, 40),
+                1..=4 => self.radio_pulse(if s.menu_y < PRIZE_MENU_ROW { PAD_DOWN } else { PAD_UP }, 16),
+                _ => self.radio_wait = 4, // menu still drawing
+            }
+        } else if t & PT_ASK != 0 {
+            // The prize list is about to open; never press A into it blind.
+            self.radio_wait = 4;
+        } else {
+            // Intro text, "Here you go!", Pokedex entry: advance with A.
+            self.radio_pulse(PAD_A, 30);
+        }
+        None
+    }
+}
+
 pub fn beast_on_map(s: Screen, map: (u8, u8)) -> bool {
     s.roam
         .iter()
@@ -1336,6 +1625,7 @@ pub fn joyp_buttons_for_stage(stage: Stage, buttons: u8) -> u8 {
         | Stage::ToGrass
         | Stage::Grass
         | Stage::Radio
+        | Stage::Prize
         | Stage::Battle
         | Stage::Reset => buttons,
         _ => 0,
@@ -1357,6 +1647,7 @@ pub fn host_buttons_for_stage(stage: Stage, buttons: u8) -> u8 {
         | Stage::ToGrass
         | Stage::Grass
         | Stage::Radio
+        | Stage::Prize
         | Stage::Reset => buttons,
         _ => 0,
     }

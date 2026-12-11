@@ -237,7 +237,7 @@ def build(mode: str) -> pathlib.Path:
     elf = compile_elf(mode_build, rust_lib)
     verify_mode(elf, mode)
 
-    names = {"reset": "Reset", "suicune": "Suicune", "hooh": "HoOh", "lugia": "Lugia", "beastfinder": "BeastFinder", "shinybeastfinder": "ShinyBeastFinder", "snorlax": "Snorlax"}
+    names = {"reset": "Reset", "suicune": "Suicune", "hooh": "HoOh", "lugia": "Lugia", "beastfinder": "BeastFinder", "shinybeastfinder": "ShinyBeastFinder", "snorlax": "Snorlax", "prizepikachu": "PrizePikachu", "prizelarvitar": "PrizeLarvitar"}
     output = DIST / f"{names[mode]}.3gx"
     metadata = ROOT / "3gx" / f"{names[mode]}.plgInfo"
     DIST.mkdir(exist_ok=True)
@@ -253,13 +253,13 @@ def build(mode: str) -> pathlib.Path:
 
 
 def main() -> None:
-    flags = {"--reset", "--suicune", "--hooh", "--lugia", "--beastfinder", "--shinybeastfinder", "--snorlax"}
+    flags = {"--reset", "--suicune", "--hooh", "--lugia", "--beastfinder", "--shinybeastfinder", "--snorlax", "--prizepikachu", "--prizelarvitar"}
     choices = {arg for arg in sys.argv[1:] if arg in flags}
     if any(arg not in flags for arg in sys.argv[1:]):
-        raise SystemExit("Usage: python tools/build_legacy.py [--reset] [--suicune] [--hooh] [--lugia] [--beastfinder] [--shinybeastfinder] [--snorlax]")
+        raise SystemExit("Usage: python tools/build_legacy.py [--reset] [--suicune] [--hooh] [--lugia] [--beastfinder] [--shinybeastfinder] [--snorlax] [--prizepikachu] [--prizelarvitar]")
     modes = [
         value
-        for flag, value in (("--reset", "reset"), ("--suicune", "suicune"), ("--hooh", "hooh"), ("--lugia", "lugia"), ("--beastfinder", "beastfinder"), ("--shinybeastfinder", "shinybeastfinder"), ("--snorlax", "snorlax"))
+        for flag, value in (("--reset", "reset"), ("--suicune", "suicune"), ("--hooh", "hooh"), ("--lugia", "lugia"), ("--beastfinder", "beastfinder"), ("--shinybeastfinder", "shinybeastfinder"), ("--snorlax", "snorlax"), ("--prizepikachu", "prizepikachu"), ("--prizelarvitar", "prizelarvitar"))
         if not choices or flag in choices
     ]
     outputs = [build(mode) for mode in modes]

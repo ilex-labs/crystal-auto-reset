@@ -28,6 +28,10 @@ lugia = ["celebi_natural"]
 beasts = ["celebi_natural"]
 beastfinder = ["beasts"]
 snorlax = ["celebi_natural"]
+# Celadon Game Corner prize Pokemon: buy, check the new party slot, reset.
+prize = ["celebi_natural"]
+prizepikachu = ["prize"]
+prizelarvitar = ["prize"]
 
 [lib]
 name = "celebi_hunter"

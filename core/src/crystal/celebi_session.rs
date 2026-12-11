@@ -18,7 +18,8 @@ pub const EXPECTED_CPU_MHZ: u32 = 268;
     feature = "hooh",
     feature = "lugia",
     feature = "beasts",
-    feature = "snorlax"
+    feature = "snorlax",
+    feature = "prize"
 )))]
 mod target {
     pub const START_MAP: (u8, u8) = (3, 52);
@@ -82,6 +83,43 @@ mod target {
     pub const TARGET_SPECIES: u8 = 143;
     pub const TARGET_LEVEL: u8 = 50;
     pub const TARGET_NAME: &str = "SNORLAX";
+}
+// Celadon Game Corner prize room (21:20). The Pokemon counter is the bg event
+// at (4,1); the player stands at (4,2) facing up. PokemonVendor: intro text,
+// menu (PIKACHU, PORYGON, LARVITAR, CANCEL), yes/no, "Here you go!", a
+// Pokedex entry if the species isn't caught, then givepoke: the party slot
+// (DVs from Random, then stats) is written before the nickname question, and
+// takecoins runs only after it.
+#[cfg(feature = "prize")]
+mod prize_room {
+    pub const START_MAP: (u8, u8) = (21, 20);
+    pub const START_XY: (u8, u8) = (4, 2);
+}
+#[cfg(feature = "prizepikachu")]
+mod target {
+    pub use super::prize_room::*;
+    pub const TARGET_SPECIES: u8 = 25;
+    pub const TARGET_LEVEL: u8 = 25;
+    pub const TARGET_NAME: &str = "PIKACHU";
+    pub const PRIZE_PRICE: u16 = 2222;
+    pub const PRIZE_MENU_ROW: u8 = 1;
+    /// hp, atk, def, spd, sat, sdf (data/pokemon/base_stats/pikachu.asm)
+    pub const BASE_STATS: [u8; 6] = [35, 55, 30, 90, 50, 40];
+    /// Medium Fast: 25^3.
+    pub const LEVEL_EXP: u32 = 15_625;
+}
+#[cfg(feature = "prizelarvitar")]
+mod target {
+    pub use super::prize_room::*;
+    pub const TARGET_SPECIES: u8 = 246;
+    pub const TARGET_LEVEL: u8 = 40;
+    pub const TARGET_NAME: &str = "LARVITAR";
+    pub const PRIZE_PRICE: u16 = 8888;
+    pub const PRIZE_MENU_ROW: u8 = 3;
+    /// hp, atk, def, spd, sat, sdf (data/pokemon/base_stats/larvitar.asm)
+    pub const BASE_STATS: [u8; 6] = [50, 64, 50, 41, 45, 50];
+    /// Slow: 5 * 40^3 / 4.
+    pub const LEVEL_EXP: u32 = 80_000;
 }
 pub use target::*;
 

@@ -10,6 +10,7 @@ built for the host by build.sh. See README.md in this folder.
                                             make an in-game save at each start spot
   dryrun.py run lugia --attempts 50         let the plugin hunt for N attempts
   dryrun.py run lugia --force-shiny 3       test hook: shiny DVs on attempt 3
+  dryrun.py save prizepikachu prizelarvitar prizestale
 
 Nothing here is part of the 3DS plugins. The save setup edits emulator
 memory (party, items, flags) because a post-game save can't be played to
@@ -33,6 +34,15 @@ TARGETS = {
     "snorlax": dict(map=(12, 3), warp=2, xy=(34, 10), keys=[], lib="snorlax"),
     "beastfinder":      dict(map=(1, 9), warp=1, xy=(0, 4), keys=[], lib="beastfinder", beasts=True),
     "shinybeastfinder": dict(map=(1, 9), warp=1, xy=(0, 4), keys=[], lib="shinybeastfinder", beasts=True),
+    # Celadon prize room, below the Pokemon counter; Coin Case and 9,999 coins.
+    "prizepikachu":  dict(map=(21, 20), warp=1, xy=(4, 2), keys=[0x36], lib="prizepikachu", prize=25),
+    "prizelarvitar": dict(map=(21, 20), warp=1, xy=(4, 2), keys=[0x36], lib="prizelarvitar", prize=246),
+    # Same, with a stale shiny Pikachu left in the empty second party slot.
+    "prizestale":    dict(map=(21, 20), warp=1, xy=(4, 2), keys=[0x36], lib="prizepikachu", prize=25,
+                          stale=True),
+    # Larvitar with fewer coins than it costs (8,118 < 8,888).
+    "prizepoor":     dict(map=(21, 20), warp=1, xy=(4, 2), keys=[0x36], lib="prizelarvitar", prize=246,
+                          coins=8118),
 }
 BUTTONS = [(1, "a"), (2, "b"), (4, "select"), (8, "start"),
            (0x10, "right"), (0x20, "left"), (0x40, "up"), (0x80, "down")]
@@ -131,6 +141,21 @@ def make_save(name, t, S):
             for i, v in enumerate([species, 40, where[0], where[1], 0, 0, 0]):
                 m[base + i] = v
         m[S["wRepelEffect"]] = 250            # Max Repel
+    if t.get("prize"):
+        coins = t.get("coins", 9999)
+        m[S["wCoins"]], m[S["wCoins"] + 1] = coins >> 8, coins & 0xFF
+    if t.get("stale"):
+        # Leftover data where the next party Pokemon goes: a shiny Lv25
+        # Pikachu (DVs 2A AA) with consistent stats, as if one had been there.
+        pid = [m[S["wPlayerID"]], m[S["wPlayerID"] + 1]]
+        stats = [52, 52, 33, 25, 55, 35, 30]               # HP, MaxHP, Atk..SpD
+        stale = ([25, 0, 84, 0, 0, 0] + pid + [0, 0x3D, 0x09] + [0] * 10 + [0x2A, 0xAA]
+                 + [30, 0, 0, 0, 70, 0, 0, 0, 25, 0, 0])
+        for v in stats:
+            stale += [v >> 8, v & 0xFF]
+        assert len(stale) == 48
+        for i, v in enumerate(stale):
+            m[S["wPartyMon1"] + 48 + i] = v
 
     # Take the bedroom stairs, redirecting that warp to the target map so the
     # game loads the target map itself.
@@ -233,6 +258,18 @@ def cmd_run(args):
         n = lib.h_message(buf, 200)
         return buf.raw[:n].decode()
 
+    if args.force_shiny and t.get("prize"):
+        # Test hook only: on the chosen attempt, the DVs the game just rolled
+        # for the new party Pokemon become 2A AA before it calculates stats.
+        def dv_hook(_):
+            if lib.h_attempts() == args.force_shiny:
+                pb.register_file.B, pb.register_file.C = 0x2A, 0xAA
+                print("  [test hook] party DVs set to 2A AA")
+        bank, addr = [int(x, 16) for x in next(
+            l.split()[0] for l in open(os.path.join(PC, "pokecrystal11_vc.sym"))
+            if l.split()[-1] == "GeneratePartyMonStats.initializeDVs").split(":")]
+        pb.hook_register(bank, addr, dv_hook, None)
+
     started = time.time()
     while frames < 3000 * (args.attempts + 2):
         mem[0xC000:0xE000] = bytes(m[0xC000:0xE000])
@@ -248,6 +285,9 @@ def cmd_run(args):
         text = message()
         if text != last:
             print(f"f{frames:7d} attempt {lib.h_attempts():4d}  {text}")
+            if t.get("prize") and text.startswith("Reset|MISS"):
+                slot = 0xDCDF + 48 * (m[0xDCD7] - 1)
+                print(f"  bought species {m[slot]} Lv{m[slot + 31]} DVs {m[slot + 21]:02X} {m[slot + 22]:02X}")
             last = text
         stage = text.split("|")[0]
         if stage in ("Shiny", "Stopped"):
@@ -256,9 +296,15 @@ def cmd_run(args):
             for _ in range(420):              # let the battle screen draw
                 pb.tick()
             pb.screen.image.save(os.path.join(out_dir, "final.png"))
-            print(f"stopped on species {m[0xD206]} Lv{m[0xD213]}, DVs {m[0xD20C]:02X} {m[0xD20D]:02X}")
+            if t.get("prize"):
+                n = m[0xDCD7]
+                slot = 0xDCDF + 48 * (n - 1)
+                print(f"stopped: party {n}, last slot species {m[slot]} Lv{m[slot + 31]}, "
+                      f"DVs {m[slot + 21]:02X} {m[slot + 22]:02X}, coins {m[0xD855] << 8 | m[0xD856]}")
+            else:
+                print(f"stopped on species {m[0xD206]} Lv{m[0xD213]}, DVs {m[0xD20C]:02X} {m[0xD20D]:02X}")
             break
-        if (args.force_shiny and lib.h_attempts() == args.force_shiny and m[0xFF70] & 7 == 1
+        if (args.force_shiny and not t.get("prize") and lib.h_attempts() == args.force_shiny and m[0xFF70] & 7 == 1
                 and m[0xD22D] == 1 and m[0xD206]):
             # Test hook only: make this encounter's DVs shiny.
             if (m[0xD20C], m[0xD20D]) != (0x2A, 0xAA):

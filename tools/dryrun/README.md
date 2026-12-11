@@ -22,6 +22,7 @@ Set `POKECRYSTAL` if the disassembly is somewhere other than `../pokecrystal`. E
 ```text
 python3 tools/dryrun/dryrun.py newgame
 python3 tools/dryrun/dryrun.py save suicune hooh lugia snorlax beastfinder shinybeastfinder
+python3 tools/dryrun/dryrun.py save prizepikachu prizelarvitar prizestale prizepoor
 python3 tools/dryrun/dryrun.py run lugia --attempts 50
 python3 tools/dryrun/dryrun.py run lugia --attempts 5 --force-shiny 3
 ```

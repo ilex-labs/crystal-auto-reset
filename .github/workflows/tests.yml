@@ -16,3 +16,8 @@ jobs:
           mkdir -p build
           rustc +stable --test --edition 2021 tests/celebi.rs -O -o build/celebi_tests
           build/celebi_tests
+          for prize in prizepikachu prizelarvitar; do
+            rustc +stable --test --edition 2021 --cfg 'feature="celebi_auto"' --cfg 'feature="celebi_natural"' \
+              --cfg 'feature="prize"' --cfg "feature=\"$prize\"" tests/prize.rs -O -o build/prize_tests_$prize
+          done
+          build/prize_tests_prizepikachu

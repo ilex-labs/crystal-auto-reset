@@ -1,7 +1,8 @@
 use super::{
     celebi,
     celebi_auto::{
-        hide_hud, natural_mode, resolver_mode, tile_contains, Bot, Motion, Screen, Stage,
+        hide_hud, natural_mode, prize_mode, prize_text_flags, resolver_mode, tile_contains,
+        Bot, Motion, PartyView, Screen, Stage,
     },
     game_lib::gb_mem,
     hook,
@@ -84,6 +85,34 @@ pub fn buttons() -> u8 {
 #[no_mangle]
 pub extern "C" fn celebi_auto_host_buttons() -> u32 {
     unsafe { super::celebi_auto::host_buttons_for_stage(BOT.stage, BUTTONS) as u32 }
+}
+
+/// Prize builds: party list, newest slot, player ID, coins, and (during the
+/// Prize stage) the prompt text. wPartyCount 0xdcd7, wPartySpecies 0xdcd8,
+/// wPartyMon1 0xdcdf (48 bytes each), wPlayerID 0xd47b, wCoins 0xd855.
+#[inline(never)]
+fn party_view(stage: Stage) -> PartyView {
+    let mut p = PartyView::default();
+    if !prize_mode() {
+        return p;
+    }
+    p.count = gb_mem::read_u8(0xdcd7);
+    for (i, sp) in p.species.iter_mut().enumerate() {
+        *sp = gb_mem::read_u8(0xdcd8 + i as u32);
+    }
+    if (1..=6).contains(&p.count) {
+        let base = 0xdcdf + 48 * (p.count as u32 - 1);
+        for (i, b) in p.slot.iter_mut().enumerate() {
+            *b = gb_mem::read_u8(base + i as u32);
+        }
+    }
+    p.player_id = gb_mem::read_u16(0xd47b);
+    p.coins = gb_mem::read_u16(0xd855);
+    if stage == Stage::Prize {
+        let tiles: [u8; 360] = core::array::from_fn(|i| gb_mem::read_u8(0xc4a0 + i as u32));
+        p.text = prize_text_flags(&tiles);
+    }
+    p
 }
 
 #[inline(never)]
@@ -180,6 +209,7 @@ fn screen(stage: Stage) -> Screen {
         pokegear_card: gb_mem::read_u8(0xcf64),
         tuning_knob: gb_mem::read_u8(0xd958),
         script_mode: gb_mem::read_u8(0xd437),
+        party: party_view(stage),
     }
 }
 

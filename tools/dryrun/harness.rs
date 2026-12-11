@@ -69,8 +69,26 @@ fn screen(stage: Stage) -> Screen {
         ],
         map_music: r8(0xc2c0), menu_y: r8(0xcfa9), pokegear_card: r8(0xcf64),
         tuning_knob: r8(0xd958), script_mode: r8(0xd437),
+        party: party_view(stage),
         ..Screen::default()
     }
+}
+fn party_view(stage: Stage) -> PartyView {
+    let mut p = PartyView::default();
+    if !prize_mode() { return p; }
+    p.count = r8(0xdcd7);
+    for (i, sp) in p.species.iter_mut().enumerate() { *sp = r8(0xdcd8 + i as u32); }
+    if (1..=6).contains(&p.count) {
+        let base = 0xdcdf + 48 * (p.count as u32 - 1);
+        for (i, b) in p.slot.iter_mut().enumerate() { *b = r8(base + i as u32); }
+    }
+    p.player_id = r16(0xd47b);
+    p.coins = r16(0xd855);
+    if stage == Stage::Prize {
+        let tiles: [u8; 360] = core::array::from_fn(|i| r8(0xc4a0 + i as u32));
+        p.text = prize_text_flags(&tiles);
+    }
+    p
 }
 fn battle_screen() -> Screen {
     Screen { frame: r8(0xff9b), joy: r8(0xffa4), joy_pressed: r8(0xffa7), game_joy: r8(0xffa8),
