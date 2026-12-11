@@ -123,4 +123,9 @@ fn prize_prompts_are_recognised_from_tiles() {
     assert_eq!(prize_text_flags(&confirm) & (PT_CONFIRM | PT_YESNO), PT_CONFIRM | PT_YESNO);
     let nick = tiles(&["Give a nickname to", "the PIKACHU you"]);
     assert_eq!(prize_text_flags(&nick) & (PT_NICKNAME | PT_YESNO), PT_NICKNAME);
+    // The second box seen on hardware: no "nickname" left on screen.
+    let received = tiles(&["YES", "NO", "the PIKACHU you", "received"]);
+    assert_eq!(prize_text_flags(&received) & (PT_NICKNAME | PT_CONFIRM | PT_YESNO), PT_YESNO);
+    let naming = tiles(&["PIKACHU S", "NICKNAME", "A B C D E F G H I"]);
+    assert_ne!(prize_text_flags(&naming) & PT_NAMING, 0);
 }

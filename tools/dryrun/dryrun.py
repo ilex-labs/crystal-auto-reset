@@ -40,6 +40,14 @@ TARGETS = {
     # Same, with a stale shiny Pikachu left in the empty second party slot.
     "prizestale":    dict(map=(21, 20), warp=1, xy=(4, 2), keys=[0x36], lib="prizepikachu", prize=25,
                           stale=True),
+    # Pikachu with text speed FAST (the default save uses MID).
+    "prizefast":     dict(map=(21, 20), warp=1, xy=(4, 2), keys=[0x36], lib="prizepikachu", prize=25,
+                          textfast=True),
+    # Pikachu already caught (no Pokedex screen), text MID and FAST.
+    "prizecaught":   dict(map=(21, 20), warp=1, xy=(4, 2), keys=[0x36], lib="prizepikachu", prize=25,
+                          caught=25),
+    "prizecaughtfast": dict(map=(21, 20), warp=1, xy=(4, 2), keys=[0x36], lib="prizepikachu", prize=25,
+                          caught=25, textfast=True),
     # Larvitar with fewer coins than it costs (8,118 < 8,888).
     "prizepoor":     dict(map=(21, 20), warp=1, xy=(4, 2), keys=[0x36], lib="prizelarvitar", prize=246,
                           coins=8118),
@@ -144,6 +152,12 @@ def make_save(name, t, S):
     if t.get("prize"):
         coins = t.get("coins", 9999)
         m[S["wCoins"]], m[S["wCoins"] + 1] = coins >> 8, coins & 0xFF
+    if t.get("caught"):
+        n = t["caught"] - 1
+        for flags in ("wPokedexCaught", "wPokedexSeen"):
+            m[S[flags] + n // 8] |= 1 << (n % 8)
+    if t.get("textfast"):
+        m[S["wOptions"]] = (m[S["wOptions"]] & ~7) | 1   # TEXT_DELAY_FAST
     if t.get("stale"):
         # Leftover data where the next party Pokemon goes: a shiny Lv25
         # Pikachu (DVs 2A AA) with consistent stats, as if one had been there.
@@ -283,6 +297,10 @@ def cmd_run(args):
                 pb.button_release(button)
         held = want
         text = message()
+        if t.get("prize") and frames % 8 == 0:
+            tiles = bytes(m[0xC4A0 + i] for i in range(360))
+            if b"\x8d\x88\x82\x8a\x8d\x80\x8c\x84" in tiles:   # "NICKNAME" (naming screen)
+                print(f"f{frames:7d} NAMING SCREEN OPEN")
         if text != last:
             print(f"f{frames:7d} attempt {lib.h_attempts():4d}  {text}")
             if t.get("prize") and text.startswith("Reset|MISS"):

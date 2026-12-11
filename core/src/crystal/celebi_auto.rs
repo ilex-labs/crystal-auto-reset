@@ -139,6 +139,7 @@ pub const PT_NICKNAME: u16 = 16; // "Give a nickname to ..."
 pub const PT_NO_COINS: u16 = 32; // "You don't have enough coins."
 pub const PT_NO_ROOM: u16 = 64; // "You have no room for it."
 pub const PT_NO_CASE: u16 = 128; // "You don't have a COIN CASE."
+pub const PT_NAMING: u16 = 256; // naming screen: "PIKACHU'S NICKNAME?"
 
 pub fn prize_text_flags(tiles: &[u8]) -> u16 {
     let has = |t: &[u8]| tile_contains(tiles, t);
@@ -166,6 +167,9 @@ pub fn prize_text_flags(tiles: &[u8]) -> u16 {
     }
     if has(b"COIN CASE") {
         f |= PT_NO_CASE;
+    }
+    if has(b"NICKNAME") {
+        f |= PT_NAMING;
     }
     f
 }
@@ -1461,14 +1465,20 @@ impl Bot {
         if t & PT_NO_CASE != 0 {
             return Some(self.stop("No Coin Case"));
         }
-        if t & PT_NICKNAME != 0 {
-            // "Give a nickname to the X you / received?" spans two boxes. B
-            // advances the text and answers NO on the YES/NO box, so it can
-            // never open the naming screen; A is never pressed here.
-            if p.count != self.prize_count + 1 {
-                return Some(self.stop("Party changed unexpectedly"));
-            }
+        if t & PT_NAMING != 0 {
+            return Some(self.stop("Naming screen opened; no reset"));
+        }
+        if p.count == self.prize_count + 1 {
+            // The prize is in the party. Before the coins are taken the only
+            // prompt left is "Give a nickname to the X you / received?",
+            // whose second box no longer shows the word "nickname". Press
+            // only B from here: it advances the text and answers NO, so the
+            // naming screen can't open. A is never pressed after givepoke.
             self.radio_pulse(PAD_B, 40);
+        } else if p.count != self.prize_count {
+            return Some(self.stop("Party changed unexpectedly"));
+        } else if t & PT_NICKNAME != 0 {
+            return Some(self.stop("Nickname prompt before prize"));
         } else if t & PT_CONFIRM != 0 {
             if t & PT_YESNO == 0 {
                 self.radio_wait = 4;
