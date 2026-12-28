@@ -18,7 +18,7 @@ Built on the Reset method from [CelebiHunter](https://github.com/Kou1236/CelebiH
 | `Lugia.3gx` | Lugia, Whirl Islands, Lv60 | One A press on Lugia | Shiny after 11,425 attempts |
 | `Snorlax.3gx` | Snorlax, Vermilion City, Lv50 | Tunes the Pokégear radio to the Poké Flute channel, then A through the wake-up text | Shiny after 7,133 attempts |
 | `BeastFinder.3gx` | Raikou and Entei, roaming, Lv40 | Steps out of the Route 38 gate, reloads until a beast moves onto Route 38, paces the grass under Repel, then stops on the encounter so you can catch it | Found both beasts |
-| `ShinyBeastFinder.3gx` | Raikou and Entei, roaming, Lv40 | Same as BeastFinder, then reads the DVs and soft resets on a non-shiny | Shiny Raikou after 922 attempts, tested by [@38Tman](https://github.com/38Tman) on a New 3DS XL ([#1](https://github.com/ilex-labs/crystal-auto-reset/issues/1)) |
+| `ShinyBeastFinder.3gx` | Raikou and Entei, roaming, Lv40, unmet only | Same as BeastFinder, then reads the DVs and soft resets on a non-shiny. A beast you've already encountered can't be reset for | Shiny Raikou after 922 attempts and shiny Entei after 5,320, tested by [@38Tman](https://github.com/38Tman) on a New 3DS XL ([#1](https://github.com/ilex-labs/crystal-auto-reset/issues/1)) |
 
 `BeastFinder` does not shiny hunt. It stops on the first Raikou or Entei encounter, shiny or not, and hands over to you. It saves you the tedium of tracking a roamer down. For a shiny beast, use `ShinyBeastFinder`.
 
